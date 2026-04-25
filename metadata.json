@@ -1,0 +1,5 @@
+{
+  "name": "LexGuard",
+  "description": "AI-powered contract risk analyzer with split-view PDF analysis and automated redlining.",
+  "requestFramePermissions": []
+}
