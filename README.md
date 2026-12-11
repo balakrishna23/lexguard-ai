@@ -1,64 +1,41 @@
-# LexGuard — AI Contract Risk Analyzer
+# LexGuard: AI contract risk analyzer
 
-LexGuard is a production-grade legal technology application that leverages AI to identify risks in commercial contracts. It provides a comprehensive dashboard, split-view analysis, and automated redlining suggestions.
+Upload a commercial contract (PDF or Word), choose which side you are on, and LexGuard reads it clause by clause, flags the risky ones, scores the contract and suggests redlines. The document and the analysis sit side by side, so clicking a finding jumps to its clause.
 
-![LexGuard Preview](https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&q=80&w=1200)
+## How it works
 
-## 🚀 Tech Stack
+1. The browser extracts the contract text (`react-pdf` / `pdfjs-dist` for PDF, `mammoth` for .docx).
+2. `POST /api/analyze` sends the text and your role to a small Express server, so the AI key stays on the server.
+3. `server/services/groq.ts` asks Groq (`llama-3.3-70b-versatile` by default, falling back to `mixtral-8x7b-32768`) for a structured JSON review of each clause.
+4. `server/services/scorer.ts` combines the clause findings into one weighted score: liability 35%, indemnification 30%, data privacy 20%, termination 15%.
+5. If you are signed in, the analysis is saved to Supabase so recent reviews appear on your dashboard.
 
-- **Frontend**: React 18, Vite, Tailwind CSS v4, Framer Motion, Zustand
-- **Backend**: Node.js, Express, tsx
-- **AI**: Anthropic Claude 3 Sonnet
-- **Database & Auth**: Supabase (PostgreSQL, Auth, Storage)
-- **PDF Processing**: react-pdf, pdfjs-dist, mammoth.js
+## Stack
 
-## 🛠️ Local Setup
+React 19, Vite, Tailwind CSS v4, Motion, Zustand · Express via `tsx` · Groq API (`groq-sdk`) · Supabase (auth, Postgres, storage).
 
-1. **Clone and Install**:
-   ```bash
-   npm install
-   ```
+## Run it locally
 
-2. **Environment Variables**:
-   Create a `.env` file based on `.env.example`:
-   ```env
-   ANTHROPIC_API_KEY=your_key
-   VITE_SUPABASE_URL=your_url
-   VITE_SUPABASE_ANON_KEY=your_key
-   SUPABASE_SERVICE_ROLE_KEY=your_key
-   ```
-
-3. **Supabase Setup**:
-   Run the SQL provided in `supabase/schema.sql` in your Supabase SQL Editor.
-
-4. **Run Development Server**:
-   ```bash
-   npm run dev
-   ```
-
-## 🏗️ Architecture
-
-```text
-[Client: React] <---> [Server: Express] <---> [Claude AI API]
-      |                     |
-      +------> [Supabase] <-+
-               (Auth/DB)
+```bash
+npm install
+cp .env.example .env    # fill in your own keys
+npm run dev             # Express + Vite on one port via server.ts
 ```
 
-## ⚖️ Risk Scoring Logic
+| Variable | Purpose |
+|---|---|
+| `GROQ_API_KEY`, `GROQ_MODEL` | Server-side Groq key and optional model override |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server-side saving of analyses. Never expose the service role key to the browser. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Client sign-in |
 
-LexGuard uses a weighted scoring algorithm to determine the overall risk profile:
-- **Liability**: 35%
-- **Indemnification**: 30%
-- **Data Privacy**: 20%
-- **Termination**: 15%
+Then run `supabase/schema.sql` in your Supabase project's SQL editor.
 
-## 📝 Portfolio Talking Points
+## Architecture
 
-- **Complex Document Processing**: Implementation of real-time PDF text extraction and synchronization between a document viewer and analysis results.
-- **AI Prompt Engineering**: Highly structured system prompts for Claude to ensure consistent JSON outputs and legal-grade reasoning.
-- **Full-Stack Integration**: Seamless integration of Supabase for real-time data persistence and authentication.
-- **Responsive Design**: A sophisticated split-view layout that maintains usability across different screen sizes.
+```text
+Browser (React)  ──POST /api/analyze──▶  Express (server.ts)  ──▶  Groq API
+      │                                        │
+      └──────────── Supabase (auth, saved analyses) ◀─────┘
+```
 
----
-Built with ❤️ by the LexGuard Team.
+`PROJECT_HANDOFF.md` has the full request flow and the notes from moving the AI path from Anthropic to Groq.
